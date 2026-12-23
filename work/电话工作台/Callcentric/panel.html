@@ -1,0 +1,154 @@
+<style id="live-style">
+#view-live {margin-top:18px}
+#desk:has(#view-live:not([hidden])) :is(#save-status,#live-stop){display:none}
+#view-live :is(button,input,select,textarea){font:inherit;color:inherit;border:1px solid var(--control-rule);background:var(--surface);border-radius:3px;padding:9px 12px;min-width:0}
+#view-live button{font-size:14px;font-weight:600;white-space:nowrap}
+#view-live button:not(:disabled):hover{box-shadow:inset 0 0 0 1px var(--green)}
+#view-live button:disabled {opacity:.47;cursor:default}
+#view-live .go {color:white;background:var(--green);border-color:var(--green)}
+#view-live .end,#live-stop{color:white;background:#a44234;border-color:#a44234}
+.lv-head,.lv-bar,.lv-flex,.lv-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.lv-head,.lv-title{justify-content:space-between}
+.lv-head{padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.lv-dot{width:9px;height:9px;background:#928c82;border-radius:50%;display:inline-block;margin-right:7px}
+.lv-dot.on{background:#1e8563;box-shadow:0 0 0 4px #20856719}
+.lv-fine,#lv-status{color:var(--muted);font-size:13px}
+#lv-status{font-variant-numeric:tabular-nums}
+.lv-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin:17px 0}
+.lv-col{display:flex;flex-direction:column;min-width:0;gap:12px}
+.lv-title h2{font-size:23px;margin:0}
+.lv-title{min-height:38px}
+#lv-feed{height:clamp(305px,41vh,550px);overflow:auto;overscroll-behavior:contain;padding:0 18px;scrollbar-width:thin}
+.lv-entry{padding:15px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.lv-entry:last-child{border-bottom:0}
+.lv-en{font-size:16px;line-height:1.42;color:var(--muted)}
+.lv-zh{font-size:20px;font-weight:520;line-height:1.55;margin-top:4px}
+.lv-part{color:var(--green);font-size:18px;font-style:italic}
+.lv-empty{display:grid;place-content:center;text-align:center;height:100%;color:var(--muted);gap:8px}
+.lv-empty b{font-size:18px;color:var(--ink);font-weight:520}
+.lv-response{padding:18px 18px 16px;background:#e3eee7;border:1px solid #b2cabc;border-top:3px solid var(--green);min-height:150px;flex:1;overflow-wrap:anywhere}
+#lv-en{font-size:clamp(21px,2vw,27px);line-height:1.28;font-weight:620;letter-spacing:-.3px;color:var(--deep)}
+#lv-zh{margin-top:10px;font-size:16px;color:#3a5e52}
+#lv-form{display:flex;flex-direction:column;gap:9px}
+#lv-form textarea{width:100%;resize:vertical}
+#lv-error{color:#973829;white-space:pre-line}
+#lv-error:not(:empty){margin-top:12px}
+#lv-info{margin-top:9px}
+#lv-mode{max-width:100%}
+#lv-clock{font-variant-numeric:tabular-nums}
+@media(max-width:800px){.lv-grid{grid-template-columns:1fr}#lv-feed{height:270px}.lv-head{gap:14px}.lv-bar{gap:6px}#view-live button{padding:8px}.lv-response{min-height:115px}}
+@media print{#view-live,#live-stop{display:none!important}}
+#view-live .lv-head.trouble #lv-dot{background:#ffc45e;box-shadow:0 0 0 4px #ffc45e28}
+#lv-link:not([hidden]){flex:1 0 100%;padding:6px 0 0;border-top:1px solid #ffffff26;font-size:14px;color:#bcf4da}
+#view-live .lv-head.trouble #lv-link{color:#ffe1ac}
+</style>
+<template id="lv-template">
+  <div class="lv-head">
+    <div class="lv-line-state">
+      <div><span class="lv-dot" id="lv-dot"></span><strong id="lv-state" role="status">未连接</strong>　<span id="lv-clock"></span></div>
+      <div id="lv-status">Mac mini · 分机 101</div>
+    </div>
+    <div class="lv-bar" id="lv-dial">
+      <input id="lv-number" type="tel" inputmode="tel" maxlength="36" autocomplete="off" aria-label="电话号码" placeholder="输入或粘贴电话号码">
+      <select id="lv-book" aria-label="从通话需求选择号码"><option value="">选号码</option></select>
+      <select id="lv-mode" aria-label="通话方式">
+        <option value="talk">耳机通话 · 开麦</option>
+        <option value="speaker">耳机收听 · 不开麦</option>
+        <option value="captions">只看字幕 · 静音</option>
+      </select>
+      <button id="lv-padbtn" type="button" aria-controls="lv-pad" aria-expanded="false">键盘</button>
+      <button id="lv-start" class="go" disabled>拨号</button>
+      <button id="lv-mute" hidden>静音麦克风</button>
+      <button id="lv-pause" hidden>暂停字幕</button>
+      <button type="button" id="lv-recover" title="重开本机耳机，保留静音设置和当前线路。耳机离线时等它连回。" hidden>恢复音频</button>
+      <button type="button" id="lv-network" title="切网后仍单向或断流时，重新协商本通电话的网络音轨。可能短暂中断，不重拨。" hidden>恢复线路</button>
+      <button id="lv-end" class="end" hidden>挂断</button>
+    </div>
+    <div id="lv-link" hidden role="status" aria-live="polite"></div>
+  </div>
+  <div id="lv-keys" class="lv-keystrip" hidden></div>
+  <div class="lv-meta">
+  <div id="lv-cloud" hidden>
+    <select id="lv-engine" aria-label="翻译与拟答模型" disabled>
+      <option value="openai">GPT-5.4 nano</option>
+      <option value="deepseek">DeepSeek Flash · 直连</option>
+    </select>
+    <span id="lv-policy"><b id="lv-provider"></b> 按量计费 · 翻译只发当句，自动建议用最近 20 句双方对话。核验前请暂停转写。</span>
+  </div>
+    <div class="lv-tools" aria-label="显示设置">
+      <button id="lv-smaller" aria-label="缩小字号">A−</button><span id="lv-size"></span><button id="lv-larger" aria-label="放大字号">A＋</button>
+      <button id="lv-only" aria-pressed="false" title="隐藏已译句的英文原文">只看中文</button>
+      <button id="lv-reset" title="恢复默认字号、分栏和双语显示">重置</button>
+      <button id="lv-full">全屏</button>
+    </div>
+  </div><div class="lv-fine" id="lv-info" role="status"></div><div role="alert" id="lv-error"></div><div id="lv-flag" role="status" hidden></div>
+  <div id="lv-stage">
+  <aside id="lv-pad" hidden aria-label="电话拨号盘">
+    <div class="lv-title"><strong id="lv-padlabel">拨号键盘</strong><button type="button" id="lv-hidepad" aria-label="收起键盘，保持通话">收起</button></div>
+    <input type="tel" autocomplete="off" maxlength="36" id="lv-display" placeholder="输入号码" aria-label="拨号盘电话号码">
+    <div id="lv-pad-keys" class="lv-keystrip" hidden></div>
+    <div id="lv-pad-state"></div>
+    <div id="lv-digits"></div>
+    <small id="lv-pad-status" role="status"></small>
+    <div id="lv-pad-controls">
+      <button id="lv-plus" aria-label="国际号码加号">+</button>
+      <button id="lv-pad-start" aria-label="拨号" disabled></button>
+      <button id="lv-erase" aria-label="退格">⌫</button>
+      <button id="lv-pad-mute" hidden></button>
+      <button id="lv-pad-end" aria-label="挂断电话" hidden></button>
+      <button id="lv-pad-pause" hidden></button>
+    </div>
+    <button id="lv-empty-number">清空号码</button>
+  </aside>
+  <div class="lv-grid" id="lv-grid">
+    <div class="lv-col" id="lv-left">
+      <div class="lv-title lv-tabs"><div class="lv-switch"><button id="lv-captions" aria-pressed="true">实时对话</button><button id="lv-records" aria-pressed="false" aria-expanded="false" aria-controls="lv-archive">历史记录</button></div><button id="lv-latest" hidden>回到最新 ↓</button><span class="lv-fine" id="lv-count">英文原话 · 中文字幕</span></div>
+      <div class="surface" id="lv-feed" tabindex="0" aria-label="实时双语字幕"></div>
+      <section id="lv-archive" class="surface" hidden aria-label="本机历史记录">
+        <div class="lv-title">
+          <select id="lv-sessions" aria-label="选择会话"></select>
+          <button id="lv-copylog" title="只复制当前筛选结果">复制</button>
+          <button id="lv-import">导入</button>
+        </div>
+        <div id="lv-paste" hidden>
+          <textarea id="lv-old" rows="4" autocomplete="off" maxlength="100000" placeholder="粘贴旧页面还看得到的文字，会单独存成一条记录。" aria-label="旧页面文字"></textarea>
+          <button id="lv-store" class="go">存到本机</button>
+        </div>
+        <div class="lv-log-tools"><div class="lv-switch"><button id="lv-talklog" aria-pressed="true">双方对话</button><button id="lv-alllog" aria-pressed="false">全部记录</button></div><select id="lv-who" aria-label="按发言人筛选"><option value="">全部发言人</option><option value="mic">我</option><option value="caption">对方</option></select><input type="search" id="lv-find" placeholder="搜索这通对话" aria-label="搜索这通对话"><span id="lv-log-count" class="lv-fine"></span></div>
+        <div id="lv-log" tabindex="0"></div>
+        <div id="lv-log-status" role="status" class="lv-fine"></div>
+      </section>
+      <div class="lv-title" id="lv-storage">
+        <span id="lv-saved" class="lv-fine" role="status">文字存本机 · 不录音</span>
+        <button id="lv-clear" title="清空当前画面，保留历史记录">新会话</button>
+      </div>
+    </div>
+    <div id="lv-split" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="lv-feed" aria-labelledby="lv-captions" title="拖动调整分栏 · 方向键微调 · 双击恢复"></div>
+    <div class="lv-col" id="lv-right">
+      <div id="lv-compose">
+      <section id="lv-answer">
+      <div class="lv-title"><h2 id="lv-label">自动建议</h2><span id="lv-priority" aria-live="polite"></span><button id="lv-back" hidden>返回建议</button><button id="lv-copy" disabled>复制英文</button></div>
+      <div class="lv-response" tabindex="0"><div id="lv-en" lang="en-US"></div><div id="lv-pron" class="lv-pron" lang="en-fonipa" aria-label="美式音标" hidden></div><div id="lv-zh"></div></div>
+      </section>
+      <form id="lv-form" autocomplete="off">
+        <textarea id="lv-input" maxlength="480" rows="2" aria-label="输入想说的中文" placeholder="输入中文，停顿后自动翻译。回车立即翻译，Shift + 回车换行"></textarea>
+        <div class="lv-title lv-compose-controls"><label class="lv-check"><input type="checkbox" id="lv-autosend" role="switch">停顿后翻译</label><button type="button" id="lv-auto" disabled>恢复自动建议</button><button class="go" id="lv-send" disabled>翻译成英文</button></div>
+      </form>
+      </div>
+      <div id="lv-hsplit" role="separator" aria-orientation="horizontal" tabindex="0" aria-controls="lv-compose" aria-label="调整译文与常用短句的高度" title="上下拖动调整高度，双击恢复"></div>
+      <section id="lv-phrases" aria-label="常用应答">
+        <div class="lv-title"><h2>常用短句</h2><span id="lv-total"></span><button id="lv-pick" aria-expanded="false" aria-controls="lv-pickbar">选短句</button></div>
+        <div id="lv-pickbar" hidden>
+          <input id="lv-query" type="search" autocomplete="off" placeholder="搜中文、英文或卡片名" aria-label="搜索通用短句">
+          <div id="lv-shelf-note">点选加入或移出常用，切到「常用」可置顶。更改自动保存。</div>
+        </div>
+        <div id="lv-filters" role="group" aria-label="短句分类"></div>
+        <div id="lv-short" aria-label="短句备选"></div>
+      </section>
+      <div id="lv-ipa" role="tooltip" hidden></div>
+      <div class="lv-fine" id="lv-hint"></div>
+    </div>
+  </div>
+  </div>
+</template>
+<section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-live" hidden></section>

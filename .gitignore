@@ -1,0 +1,8 @@
+/private/
+/outputs/电话工作台/历史/
+*.sqlite*
+.env
+.env.*
+*.env
+__pycache__/
+.DS_Store
